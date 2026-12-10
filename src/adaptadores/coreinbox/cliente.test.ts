@@ -112,6 +112,13 @@ describe('Coreinbox: URLs', () => {
     const ci = new Coreinbox(BASE, 'cik_prueba', doble(sobre({})).http);
     expect(ci.urlProducto('a b')).toBe(`${BASE}/api/v1/products/a%20b`);
   });
+
+  it('urlFicha abre la ficha en la interfaz (/products/:id), por omisión en el mismo origen', () => {
+    const ci = new Coreinbox(BASE, 'cik_prueba', doble(sobre({})).http);
+    expect(ci.urlFicha('a b')).toBe(`${BASE}/products/a%20b`);
+    const conWeb = new Coreinbox(BASE, 'cik_prueba', fetch, 'https://crm.example.com');
+    expect(conWeb.urlFicha('id-1')).toBe('https://crm.example.com/products/id-1');
+  });
 });
 
 describe('Coreinbox: errores', () => {

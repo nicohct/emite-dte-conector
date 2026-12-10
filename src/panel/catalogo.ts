@@ -16,8 +16,9 @@ import { CAMPOS_CATALOGO, CAMPOS_COMPARTIDOS, SISTEMAS_CATALOGO } from '../estad
 import type { NombreAccion } from '../flujos/productos/acciones.js';
 import { detalleDe, filtroPresenciaDe } from '../flujos/productos/api.js';
 import {
-  AVISO_PRECIO_CERO_COREINBOX,
+  AVISO_PRECIO_CERO,
   CAMPOS_ULTIMO_CAMBIO,
+  esPrecioCero,
   esPrecioCeroCoreinbox,
 } from '../flujos/productos/canonico.js';
 import { ancla } from './formularios.js';
@@ -64,7 +65,8 @@ export function valor(campo: CampoCatalogo, v: ValorCampo | undefined): Html | s
 
 /**
  * Lo leído en un sistema: en la web, un precio vacío o 0 es «sin precio» (no muestra precio); en
- * Coreinbox un precio 0 es un error que se marca (no cuenta y hay que corregirlo allá).
+ * Coreinbox y en Emite DTE un precio 0 es un error que se marca (no cuenta y hay que corregirlo
+ * allá).
  */
 export function valorEn(
   sistema: SistemaCatalogo,
@@ -74,8 +76,8 @@ export function valorEn(
   if (sistema === 'woocommerce' && campo === 'precio' && (v === null || v === undefined)) {
     return html`<span class="tenue" title="La tienda no muestra precio">sin precio</span>`;
   }
-  if (esPrecioCeroCoreinbox(sistema, campo, v)) {
-    return html`<span class="mal" title="${AVISO_PRECIO_CERO_COREINBOX}"
+  if (esPrecioCero(sistema, campo, v)) {
+    return html`<span class="mal" title="${AVISO_PRECIO_CERO[sistema]}"
       >${valor(campo, v)} <span class="etiqueta mal">precio 0</span></span
     >`;
   }
@@ -228,6 +230,7 @@ const BANDERAS: Array<[BanderaCatalogo, string, string]> = [
   ['historicos', 'historicos', 'con históricos propuestos'],
   ['pendientes', 'pendientes', 'pendientes del panel'],
   ['precioCero', 'precio_cero', 'precio 0 en Coreinbox'],
+  ['precioCeroEmite', 'precio_cero_emite', 'precio 0 en Emite DTE'],
 ];
 
 /** Valores desconocidos se ignoran (filtro vacío, página 1). */
@@ -548,7 +551,7 @@ export function pantallaNuevo(registro: RegistroCatalogo, base: string): Html {
           /></label>
           <label
             >Precio bruto (pesos, entero)
-            <input type="number" name="precio" min="0" step="1" required
+            <input type="number" name="precio" min="1" step="1" required
           /></label>
           ${selectTipo('bien')} ${campoCategoria(registro, null)}
         </div>
@@ -675,7 +678,7 @@ function formularioEdicion(
           ${antes('nombre')}
           <label
             >Precio bruto
-            <input type="number" name="precio" min="0" step="1" value="${texto('precio')}"
+            <input type="number" name="precio" min="1" step="1" value="${texto('precio')}"
           /></label>
           ${antes('precio')} ${selectTipo(typeof tipo === 'string' ? tipo : null)} ${antes('tipo')}
           ${campoCategoria(registro, typeof categoria === 'string' ? categoria : null)}

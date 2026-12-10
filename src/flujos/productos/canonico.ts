@@ -24,6 +24,9 @@
  *   escribe a Coreinbox el precio de otro sistema: lo corrige una persona allá, o desde el panel
  *   (una edición de precio sí se escribe en Coreinbox). La alerta se cierra sola al leer un
  *   precio mayor que 0.
+ * - **Precio 0 en Emite DTE:** lo mismo que en Coreinbox (`AVISO_PRECIO_CERO_EMITE`): el 0 queda
+ *   guardado pero no cuenta, no abre conflicto, el hub no le escribe a Emite DTE el precio de otro
+ *   sistema mientras siga en 0 (no se corrige solo) y una edición de precio del panel sí llega.
  * - **Visibilidad web:** un servicio nunca va (`no_aplica`); si no, una decisión manda (lo que la
  *   lectura vio publicado en la web queda aprobado con usuario `web`); sin decisión, un producto de
  *   una categoría fuera de la web queda `rechazado` (motivo `categoria`) y el resto, incluido un
@@ -79,9 +82,48 @@ export function esPrecioCeroCoreinbox(
   return sistema === 'coreinbox' && campo === 'precio' && typeof valor === 'number' && valor <= 0;
 }
 
-/** La lectura de Coreinbox tiene precio 0: el producto está en alerta. */
-export function precioCeroEnCoreinbox(l: LecturaGuardada | undefined): boolean {
-  return l !== undefined && esPrecioCeroCoreinbox('coreinbox', 'precio', l.campos.precio?.valor);
+/** El aviso de un producto de Emite DTE con precio 0 (o menos): se corrige allá. */
+export const AVISO_PRECIO_CERO_EMITE =
+  'Emite DTE tiene este producto con precio 0: corregirlo en Emite DTE';
+
+/** Los sistemas en que un precio 0 es un error de datos que se alerta (en la web es «sin precio»). */
+export const SISTEMAS_PRECIO_CERO = ['coreinbox', 'emite'] as const;
+export type SistemaPrecioCero = (typeof SISTEMAS_PRECIO_CERO)[number];
+
+/** El aviso de precio 0 de cada sistema que lo alerta. */
+export const AVISO_PRECIO_CERO: Record<SistemaPrecioCero, string> = {
+  coreinbox: AVISO_PRECIO_CERO_COREINBOX,
+  emite: AVISO_PRECIO_CERO_EMITE,
+};
+
+/** Un precio de Emite DTE de 0 o menos (un neto 0): error de datos que se alerta. */
+export function esPrecioCeroEmite(
+  sistema: SistemaCatalogo,
+  campo: CampoCatalogo,
+  valor: ValorCampo | undefined,
+): boolean {
+  return sistema === 'emite' && campo === 'precio' && typeof valor === 'number' && valor <= 0;
+}
+
+/** Un precio 0 que es error de datos, en Coreinbox o en Emite DTE. */
+export function esPrecioCero(
+  sistema: SistemaCatalogo,
+  campo: CampoCatalogo,
+  valor: ValorCampo | undefined,
+): sistema is SistemaPrecioCero {
+  return esPrecioCeroCoreinbox(sistema, campo, valor) || esPrecioCeroEmite(sistema, campo, valor);
+}
+
+/** Los sistemas cuya lectura tiene precio 0: el producto está en alerta en cada uno. */
+export function sistemasConPrecioCero(
+  lecturas: Partial<Record<SistemaCatalogo, LecturaGuardada>>,
+): Set<SistemaPrecioCero> {
+  return new Set(
+    SISTEMAS_PRECIO_CERO.filter((s) => {
+      const l = lecturas[s];
+      return l !== undefined && esPrecioCero(s, 'precio', l.campos.precio?.valor);
+    }),
+  );
 }
 
 /** Quién manda al arrancar (y en modo propietario sin regla), en orden de preferencia. */
@@ -228,10 +270,10 @@ export interface EntradaCanonico {
   nombresSinSkuCoreinbox?: ReadonlySet<string>;
 }
 
-/** Lo leído tal como cuenta para calcular: el precio 0 de Coreinbox no es un valor. */
+/** Lo leído tal como cuenta para calcular: el precio 0 de Coreinbox o de Emite DTE no es un valor. */
 function valorDe(l: LecturaGuardada | undefined, campo: CampoCatalogo): ValorCampo {
   const v = l?.campos[campo]?.valor ?? null;
-  return l && esPrecioCeroCoreinbox(l.sistema, campo, v) ? null : v;
+  return l && esPrecioCero(l.sistema, campo, v) ? null : v;
 }
 
 const presentesEn = (e: EntradaCanonico): SistemaCatalogo[] =>
@@ -300,8 +342,8 @@ export function pendientesCerradas(
 }
 
 /**
- * Los destinos de una edición del panel: los de siempre más Coreinbox si es el precio y Coreinbox
- * está en 0 (una edición es la forma de corregirlo desde el hub, aunque mande otro sistema).
+ * Los destinos de una edición del panel: los de siempre más Coreinbox o Emite DTE si es el precio y
+ * ese sistema está en 0 (una edición es la forma de corregirlo desde el hub, aunque mande otro).
  */
 function destinosDe(
   e: EntradaCanonico,
@@ -309,11 +351,9 @@ function destinosDe(
   presentes: readonly SistemaCatalogo[],
 ): SistemaCatalogo[] {
   const destinos = destinosEdicion(e.reglas, e.sku, campo, presentes);
-  return campo === 'precio' &&
-    precioCeroEnCoreinbox(e.lecturas.coreinbox) &&
-    !destinos.includes('coreinbox')
-    ? [...destinos, 'coreinbox']
-    : destinos;
+  if (campo !== 'precio') return destinos;
+  const ceros = [...sistemasConPrecioCero(e.lecturas)].filter((s) => !destinos.includes(s));
+  return [...destinos, ...ceros];
 }
 
 /** Publicado en la web: `publish` y no oculto del catálogo. */
@@ -324,8 +364,8 @@ export function publicadoEnWeb(l: LecturaGuardada | undefined): boolean {
 export function calcularProducto(e: EntradaCanonico): ProductoCatalogo {
   const avisos: string[] = [...(e.avisos ?? [])];
   const presentes = presentesEn(e);
-  const precioCero = precioCeroEnCoreinbox(e.lecturas.coreinbox);
-  if (precioCero) avisos.push(AVISO_PRECIO_CERO_COREINBOX);
+  const ceros = sistemasConPrecioCero(e.lecturas);
+  for (const s of ceros) avisos.push(AVISO_PRECIO_CERO[s]);
   const conflictos = new Set(e.conflictosAbiertos.map((c) => c.campo));
   const primera = e.primeraEscritura ?? null;
   const ediciones = new Map<CampoCatalogo, EdicionPendiente>();
@@ -340,8 +380,8 @@ export function calcularProducto(e: EntradaCanonico): ProductoCatalogo {
     const modo = modoDe(e.reglas, e.sku, campo);
     /**
      * El primero del orden con valor. En precio, `dueno` (el propietario explícito o el sistema
-     * del último cambio) manda aunque tenga 0 (salvo el 0 de Coreinbox, que no cuenta); entre los
-     * demás un precio mayor que 0 gana a un 0.
+     * del último cambio) manda aunque tenga 0 (salvo el 0 de Coreinbox o de Emite DTE, que no
+     * cuenta); entre los demás un precio mayor que 0 gana a un 0.
      */
     const primeroCon = (orden: SistemaCatalogo[], dueno?: SistemaCatalogo): ValorCanonico => {
       const con = orden
@@ -431,7 +471,7 @@ export function calcularProducto(e: EntradaCanonico): ProductoCatalogo {
   const precioNeto =
     typeof precio === 'number' ? netoDesdeBruto(precio, exento ? 0 : TASA_IVA) : null;
 
-  const escrituras = planificar(e, canonico, visibilidadWeb, primera, soloEn, precioCero);
+  const escrituras = planificar(e, canonico, visibilidadWeb, primera, soloEn, ceros);
   const crearEn: SistemaCatalogo[] = [];
   const nombre = canonico.nombre?.valor;
   // En Coreinbox se crea lo que nació en el panel y, con la variable, un bien publicado en la web.
@@ -485,8 +525,8 @@ export function calcularProducto(e: EntradaCanonico): ProductoCatalogo {
  * precio), salvo los campos en conflicto o sin valor canónico. En la web `activo` es el estado:
  * publicado sólo si está aprobado y activo; rechazado o `no_aplica` pasa a borrador, y a un
  * producto sin precio allá no se le pone uno salvo que venga del panel. Lo que viene del panel
- * nunca es una reversión, y una edición con propietario va sólo a él (`soloEn`). A Coreinbox con
- * precio 0 sólo le llega un precio del panel: el de otro sistema no lo «arregla» solo.
+ * nunca es una reversión, y una edición con propietario va sólo a él (`soloEn`). A Coreinbox o a
+ * Emite DTE con precio 0 sólo le llega un precio del panel: el de otro sistema no lo «arregla» solo.
  */
 function planificar(
   e: EntradaCanonico,
@@ -494,7 +534,7 @@ function planificar(
   visibilidad: VisibilidadWeb,
   primera: string | null,
   soloEn: ReadonlyMap<CampoCatalogo, SistemaCatalogo | null>,
-  precioCero: boolean,
+  ceros: ReadonlySet<SistemaCatalogo>,
 ): EscrituraPlaneada[] {
   const plan: EscrituraPlaneada[] = [];
   for (const sistema of SISTEMAS_CATALOGO) {
@@ -503,9 +543,9 @@ function planificar(
     for (const campo of CAMPOS_ESCRIBIBLES[sistema]) {
       const c = canonico[campo];
       if (!c || c.conflicto) continue;
-      const corrigeCero =
-        precioCero && sistema === 'coreinbox' && campo === 'precio' && c.fuente === 'panel';
-      if (precioCero && sistema === 'coreinbox' && campo === 'precio' && !corrigeCero) continue;
+      const enCero = campo === 'precio' && ceros.has(sistema);
+      const corrigeCero = enCero && c.fuente === 'panel';
+      if (enCero && !corrigeCero) continue;
       if (soloEn.has(campo) && soloEn.get(campo) !== sistema && !corrigeCero) continue;
       // Coreinbox manda en categoría y las de la web no son las suyas: lo creado desde la web queda
       // sin categoría allá hasta que alguien se la ponga en Coreinbox.

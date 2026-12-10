@@ -4,8 +4,8 @@
  * - `GET /catalogo`: productos por SKU, paginados (`pagina`, `limite` hasta 200), con filtros
  *   `q`, `diferencias`, `conflicto`, `falta_alcance` (le falta un sistema de su alcance; `sin_sku`
  *   es el nombre anterior y sigue valiendo), `propuesto_web`, `historicos`, `pendientes` (con un
- *   alta o una edición del panel sin escribir), `precio_cero` (Coreinbox lo tiene con precio 0) y
- *   la presencia: `en` (está en todos esos sistemas)
+ *   alta o una edición del panel sin escribir), `precio_cero` (Coreinbox lo tiene con precio 0),
+ *   `precio_cero_emite` (Emite DTE lo tiene con precio 0) y la presencia: `en` (está en todos esos sistemas)
  *   y `no_en` (no está en ninguno), repetibles o separados por coma (`coreinbox`, `woocommerce`,
  *   `emite`). Con `vista=historicos` lista los históricos de Emite DTE con sus empates y con
  *   `vista=sin_sku` los productos sin SKU de cada sistema (`sistema` y `precio_cero` filtran).
@@ -212,6 +212,7 @@ function listar(registro: RegistroCatalogo, q: URLSearchParams) {
     historicos: bandera(q, 'historicos'),
     pendientes: bandera(q, 'pendientes'),
     precioCero: bandera(q, 'precio_cero'),
+    precioCeroEmite: bandera(q, 'precio_cero_emite'),
   };
   const texto = q.get('q')?.trim();
   if (texto) filtro.q = texto;

@@ -184,10 +184,15 @@ interface Sobre<T> {
 }
 
 export class Coreinbox {
+  /**
+   * `web` es la URL con que la gente abre Coreinbox (`COREINBOX_WEB_URL`); por omisión la misma de la
+   * API, porque la interfaz y la API van en el mismo origen (la API bajo `/api/v1`).
+   */
   constructor(
     private readonly base: string,
     private readonly apiKey: string,
     private readonly http: typeof fetch = fetch,
+    private readonly web: string = base,
   ) {}
 
   async listarAceptadas(desde: string, cursor?: string): Promise<PaginaCotizaciones> {
@@ -270,6 +275,11 @@ export class Coreinbox {
   /** URL del producto en la API. */
   urlProducto(id: string): string {
     return `${this.base}/api/v1/products/${encodeURIComponent(id)}`;
+  }
+
+  /** URL de la ficha del producto en la interfaz de Coreinbox (ruta `/products/:id`). */
+  urlFicha(id: string): string {
+    return `${this.web}/products/${encodeURIComponent(id)}`;
   }
 
   /**

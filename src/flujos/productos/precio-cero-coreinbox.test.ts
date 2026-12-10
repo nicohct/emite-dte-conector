@@ -379,7 +379,7 @@ describe('precio 0 en Coreinbox: pasadas', () => {
         idExterno: 'c1',
         sistema: 'coreinbox',
         campo: 'precio',
-        mensaje: `${CI}/api/v1/products/c1`,
+        mensaje: `${CI}/products/c1`,
       }),
     ]);
     expect(alertas(m, 'precio_corregido')).toEqual([]);
@@ -561,7 +561,7 @@ describe('precio 0 en Coreinbox: panel, API y salud', () => {
 
     const eventos = await pagina('eventos?estado=precio_cero');
     expect(eventos).toContain('Alerta de datos');
-    expect(eventos).toContain(`href="${CI}/api/v1/products/c1"`);
+    expect(eventos).toContain(`href="${CI}/products/c1"`);
     expect(eventos).toContain('href="./productos/SKU-001"');
   });
 
@@ -641,7 +641,7 @@ describe('precio 0 en Coreinbox: poner al día un registro de antes (migrar)', (
     );
     db.exec(`UPDATE claves SET valor = '2' WHERE clave = 'catalogo_version'`);
 
-    expect(VERSION_REGISTRO).toBe(3);
+    expect(VERSION_REGISTRO).toBeGreaterThanOrEqual(3);
     expect(r.migrar()).toBe(true);
     recalcularTodo(r);
     expect(r.conflictos('SKU-001', true)).toEqual([]);
@@ -656,7 +656,7 @@ describe('precio 0 en Coreinbox: poner al día un registro de antes (migrar)', (
     expect(r.migrar()).toBe(false);
   });
 
-  it('un registro nuevo arranca en la versión 3', () => {
+  it('un registro nuevo arranca en la versión actual', () => {
     const r = new Estado(':memory:').catalogo;
     expect(r.migrar()).toBe(true);
     expect(r.migrar()).toBe(false);

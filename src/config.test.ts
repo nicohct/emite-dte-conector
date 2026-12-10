@@ -20,6 +20,16 @@ describe('leerConfig: flujos', () => {
     expect(c.coreinbox.url).toBe('https://ci.example.com');
   });
 
+  it('COREINBOX_WEB_URL es opcional: por omisión la misma COREINBOX_URL', () => {
+    expect(leerConfig({ ...BASE }).coreinbox.urlWeb).toBe('https://ci.example.com');
+    expect(leerConfig({ ...BASE, COREINBOX_WEB_URL: ' ' }).coreinbox.urlWeb).toBe(
+      'https://ci.example.com',
+    );
+    const c = leerConfig({ ...BASE, COREINBOX_WEB_URL: 'https://crm.example.com/' });
+    expect(c.coreinbox.urlWeb).toBe('https://crm.example.com');
+    expect(c.coreinbox.url).toBe('https://ci.example.com');
+  });
+
   it('cada flujo se enciende y se apaga con su variable', () => {
     const c = leerConfig({ ...BASE, FLUJO_COTIZACIONES: 'false', FLUJO_PRODUCTOS: 'sí' });
     expect(c.flujos).toEqual({ cotizaciones: false, productos: true, pedidos: false });

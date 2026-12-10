@@ -152,10 +152,13 @@ Campos compartidos:
   alerta). Si nadie más tiene precio, el SKU queda sin precio canónico (y no se crea en Emite DTE).
   El producto lleva el aviso «Coreinbox tiene este producto con precio 0: corregirlo o eliminarlo en
   Coreinbox», también los sin SKU (en la vista «Sin SKU»).
-  En Emite DTE un 0 sí es un precio (no lo rechaza), pero cuando el precio sale del orden del
-  arranque (o de un suplente del propietario) un precio mayor que 0 gana a un 0. Un propietario
-  fijado en el panel, o un cambio a 0 hecho en Emite DTE después de la primera escritura, sí manda
-  con su 0.
+  **En Emite DTE, un precio 0 (o negativo) también es un error de datos**, con el mismo trato: se
+  lee y queda guardado, no cuenta al calcular (ni con Emite DTE de propietario, ni como último
+  cambio), no abre conflicto, **el hub no le escribe a Emite DTE el precio de otro sistema mientras
+  siga en 0** (no se corrige solo) y una edición de precio del panel sí llega a Emite DTE y cierra la
+  alerta. El producto lleva el aviso «Emite DTE tiene este producto con precio 0: corregirlo en Emite
+  DTE». Emite DTE no tiene productos sin SKU en el registro (los sin código no se leen).
+  Desde el panel no se puede poner un precio 0: el alta y la edición lo rechazan.
 - **`activo`**: en la web significa publicado y no oculto.
 
 Además se leen `tipo` (bien o servicio: `service`, `license` y `subscription` son servicio),
@@ -213,7 +216,8 @@ los conflictos, los empates y el índice.
   conflictos de precio abiertos (si no quedan dos valores distintos, el conflicto se borra). La
   versión 3 saca igual el precio 0 de Coreinbox de los conflictos abiertos; lo leído no cambia (el 0
   sigue guardado y levanta la alerta), y el recálculo pone el aviso y deja de planificar escrituras
-  de ese 0. No hace falta releer los sistemas ni intervenir a mano.
+  de ese 0. La versión 4 hace lo mismo con el precio 0 de Emite DTE. No hace falta releer los
+  sistemas ni intervenir a mano.
 - **Reconstruibilidad.** Lo derivado (lecturas, canónico, históricos, empates propuestos, índice, sin
   SKU y cursores) se reconstruye igual leyendo los tres sistemas si se borra el SQLite; hay una prueba
   que lo verifica. Lo operativo de la escritura (marcas de eco, hora de la primera escritura, bitácora
@@ -231,7 +235,8 @@ Están pensadas para la red interna y el panel.
   `conflicto=true`, `falta_alcance=true` (le falta un sistema de su alcance; `sin_sku=true`, el
   nombre anterior, sigue valiendo), `propuesto_web=true`, `historicos=true` (tiene empates
   propuestos), `pendientes=true` (tiene un alta o una edición del panel sin escribir),
-  `precio_cero=true` (Coreinbox lo tiene con precio 0) y la
+  `precio_cero=true` (Coreinbox lo tiene con precio 0), `precio_cero_emite=true` (Emite DTE lo
+  tiene con precio 0) y la
   **presencia**: `en=…` (está en todos esos sistemas) y `no_en=…` (no está en ninguno), con
   `coreinbox`, `woocommerce` o `emite`, repetidos o separados por coma. Por ejemplo, «sólo en
   Coreinbox» es `en=coreinbox&no_en=woocommerce,emite` y «en Coreinbox y Emite DTE, no en la web»,
@@ -309,7 +314,8 @@ la escritura de antes (un solo sentido, Coreinbox → Emite DTE). Si la lectura 
 - **Lo pendiente del panel.** Un alta manda en todos sus campos hasta que el SKU existe en todo su
   alcance; ahí se borra y el producto se calcula como cualquier otro. Una edición en «último cambio»
   se escribe en todos los sistemas; con propietario, sólo en el propietario, y la pasada siguiente
-  la propaga desde ahí (una edición de precio va además a Coreinbox si allá está en 0). Nunca
+  la propaga desde ahí (una edición de precio va además a Coreinbox o a Emite DTE si allá está en
+  0). Nunca
   cuenta como reversión.
 - **Visibilidad.** Sólo lo `aprobado` se publica. Lo `rechazado` o `no_aplica` que ya está en la web
   pasa a borrador. Nunca se borra nada de la web.
@@ -340,9 +346,10 @@ queda planeado para cuando se encienda ese sistema. Sin `WOO_URL` la web no se l
 `escrito`, `revertido`, `creado`, `adoptado`, `fusionado` o `error`, con el sistema y el campo. El
 resultado de cada pasada (`escritos`, `revertidos`, `creados`, `adoptados`, `fusionados`,
 `conError`, `pendientes`) queda en `ultimaPasada` de `GET /salud`. La alerta de precio 0 en Coreinbox
-queda como evento `alerta`: `precio_cero` cuando un producto (con o sin SKU) entra en ella, una sola
-vez mientras siga en 0, y `precio_corregido` cuando sale; con el id y el enlace al producto en
-Coreinbox (la URL de la API, la misma del índice). Los contadores `sincronizados`,
+o en Emite DTE queda como evento `alerta`: `precio_cero` cuando un producto (con o sin SKU) entra en
+ella, una sola vez mientras siga en 0, y `precio_corregido` cuando sale; con el sistema, el id y el
+enlace a la ficha del producto en la interfaz de ese sistema (Coreinbox: `COREINBOX_WEB_URL` +
+`/products/{id}`; Emite DTE: `EMITE_URL_PUBLICA` + `/productos/{id}`). Los contadores `sincronizados`,
 `omitidos` y `conError` de `flujos.productos` son de la escritura de antes y ya no cambian.
 
 **Alcances.** En Coreinbox, `products:read` para leer y `products:write` para escribir. En Emite DTE,
@@ -462,6 +469,7 @@ en la siguiente subida.
 | Variable                      | Obligatoria         | Por omisión                                   | Para qué                                                                                                                                                                                                   |
 | ----------------------------- | ------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `COREINBOX_URL`               | Sí                  | —                                             | URL base de la API de Coreinbox.                                                                                                                                                                           |
+| `COREINBOX_WEB_URL`           | No                  | El valor de `COREINBOX_URL`                   | URL con la que la gente abre Coreinbox; los enlaces «ver en Coreinbox» del panel van a la ficha `/products/{id}`. Por omisión la misma de la API (la interfaz y la API van en el mismo origen).            |
 | `COREINBOX_API_KEY`           | Sí                  | —                                             | Clave `cik_…` de Coreinbox, con los alcances de [Requisitos](#requisitos).                                                                                                                                 |
 | `COREINBOX_TIPO_ACTIVIDAD`    | No                  | `d0000000-0000-0000-0000-000000000004` (nota) | Tipo de actividad del CRM con que se anotan los eventos.                                                                                                                                                   |
 | `EMITE_URL`                   | Sí                  | —                                             | URL de la API de Emite DTE por la red interna (en el compose, `http://app:3000`).                                                                                                                          |
@@ -501,8 +509,9 @@ Los booleanos aceptan `true`, `1`, `si` o `sí`, y `false`, `0` o `no`. Otro val
 }
 ```
 
-`flujos.productos.catalogo` trae `skus`, `leidos` por sistema (`coreinbox`, `woocommerce`, `emite`, con los históricos y los sin SKU), `historicos`, `conDiferencias`, `enConflicto`, `empatesPropuestos` (históricos con alguna propuesta, no filas), `sinSku` y `precioCeroCoreinbox`
-(`{ total, conSku, sinSku }`: productos de Coreinbox con precio 0, que hay que corregir allá).
+`flujos.productos.catalogo` trae `skus`, `leidos` por sistema (`coreinbox`, `woocommerce`, `emite`, con los históricos y los sin SKU), `historicos`, `conDiferencias`, `enConflicto`, `empatesPropuestos` (históricos con alguna propuesta, no filas), `sinSku`, `precioCeroCoreinbox`
+(`{ total, conSku, sinSku }`: productos de Coreinbox con precio 0, que hay que corregir allá) y
+`precioCeroEmite` (cuántos productos de Emite DTE tienen precio 0).
 
 Las claves de primer nivel (`ok`, `creadas`, `conError`, `productos`) se mantienen por compatibilidad.
 `ultimaPasada` y `ultimaFalla` viven en memoria y se pierden al reiniciar. `ultimaFalla` trae sólo
@@ -524,23 +533,25 @@ dependencias, y lee todo de `Estado` (no abre el SQLite por su cuenta).
   **por sistema** —en los tres, sólo en Coreinbox, sólo en la web, en Coreinbox y Emite DTE pero no
   en la web, etc.— y cuántos no están en cada uno, los que tienen un sistema de su alcance por
   crear, leídos por sistema, históricos, con diferencias, en conflicto, empates propuestos, sin
-  SKU, precio 0 en Coreinbox —destacado si hay alguno, con y sin SKU—), cada cifra con enlace a su
+  SKU, precio 0 en Coreinbox —destacado si hay alguno, con y sin SKU— y precio 0 en Emite DTE
+  —destacado si hay alguno—), cada cifra con enlace a su
   lista filtrada.
 - **Eventos** (`/panel/eventos`): lo último que pasó, en orden inverso: cotizaciones creadas o con
   error, webhooks recibidos, productos sincronizados u omitidos, conflictos abiertos o resueltos,
   empates propuestos o decididos, acciones del panel, escrituras en los sistemas (con sistema y
-  campo) y alertas de datos (precio 0 en Coreinbox, con enlace al producto allá), con enlace al SKU
+  campo) y alertas de datos (precio 0 en Coreinbox o en Emite DTE, con «ver en …» a la ficha del
+  producto en la interfaz de ese sistema), con enlace al SKU
   cuando lo hay. Filtros por
   consulta `?flujo=cotizaciones|productos&estado=…` (los estados de cada tipo, o el nombre de la
   acción) y `?pagina=2` (50 por página). Los enlaces a la cotización en Emite DTE usan
   `EMITE_URL_PUBLICA`.
 - **Productos** (`/panel/productos`): tabla por SKU con la foto, el valor canónico y el de cada
   sistema en nombre, precio bruto y activo (los que difieren, marcados; la web sin precio dice
-  «sin precio» y el precio 0 de Coreinbox lleva la marca «precio 0»), tipo, sistemas (donde está; «(falta)» sólo lo que le falta de su alcance, y
+  «sin precio» y el precio 0 de Coreinbox o de Emite DTE lleva la marca «precio 0»), tipo, sistemas (donde está; «(falta)» sólo lo que le falta de su alcance, y
   tachado y tenue el que no está ni le corresponde), visibilidad web y avisos (con la marca
   «pendiente» si tiene algo del panel sin escribir). Filtros `q`, `diferencias=1`, `conflicto=1`,
   `falta_alcance=1` (antes `sin_sku=1`), `propuesto_web=1`, `pendientes=1`, `historicos=1`,
-  `precio_cero=1` y las
+  `precio_cero=1`, `precio_cero_emite=1` y las
   casillas **Está en** (`en=…`) y **No está en** (`no_en=…`), una por sistema, y paginación. Desde la misma pantalla, las vistas **Históricos** y **Sin SKU**
   (`?vista=sin_sku&sistema=…&precio_cero=1`).
 - **Detalle** (`/panel/productos/{sku}`): valores por sistema con la hora en que se vio cada uno (la web sin precio, «sin precio»),
@@ -586,7 +597,8 @@ las lleva a Coreinbox, la web y Emite DTE.
 ### Alta y edición desde el panel
 
 - **Alta** (`/panel/productos/nuevo`, o «Nuevo producto» en la lista): SKU (1 a 35 caracteres, sin
-  espacios en los extremos), nombre (hasta 80), precio bruto entero, tipo, categoría (de las de
+  espacios en los extremos), nombre (hasta 80), precio bruto entero mayor que 0 (un 0 se rechaza con
+  el mensaje «el precio no puede ser 0»: es un error de datos), tipo, categoría (de las de
   Coreinbox que el registro ya leyó; si todavía no leyó ninguna, se escribe a mano), exento, activo
   y «Aprobar para la web». Se rechaza el SKU `nuevo` (reservado por la pantalla
   `productos/nuevo`), un SKU que ya existe, que ya tiene un alta pendiente o que es
@@ -601,7 +613,9 @@ las lleva a Coreinbox, la web y Emite DTE.
   propietario y la pasada siguiente lo propaga. Si quien manda es un sistema donde el conector no
   escribe ese campo (por ejemplo, el tipo de un producto que sólo está en la web), se rechaza y hay
   que cambiarlo allá. Una edición
-  sobre un campo en conflicto lo resuelve con ese valor. **El SKU no se edita**: un cambio de código
+  sobre un campo en conflicto lo resuelve con ese valor. Un precio 0 se rechaza con el mismo mensaje
+  que en el alta; un precio vacío que no cambia (un producto sin precio canónico) se deja como
+  está. **El SKU no se edita**: un cambio de código
   se hace a mano en los tres sistemas.
 - **Pendiente.** Lo que nace o se edita en el panel queda **pendiente** en el hub (sección «Pendiente
   de escribir» del detalle, filtro «pendientes del panel» y marca en la lista) hasta que la pasada lo

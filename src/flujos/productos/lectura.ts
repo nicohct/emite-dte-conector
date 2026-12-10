@@ -28,13 +28,14 @@ import { CAMPOS_COMPARTIDOS } from '../../estado-catalogo.js';
 import type { Estado } from '../../estado.js';
 import { log } from '../../log.js';
 import { MARGEN_CURSOR_MS, conValor, num } from '../comun.js';
-import type { EntradaCanonico } from './canonico.js';
+import type { EntradaCanonico, SistemaPrecioCero } from './canonico.js';
 import {
+  SISTEMAS_PRECIO_CERO,
   TASA_IVA,
   brutoDesdeNeto,
   calcularProducto,
   comparable,
-  esPrecioCeroCoreinbox,
+  esPrecioCero,
   modoDe,
   pendientesCerradas,
 } from './canonico.js';
@@ -257,7 +258,7 @@ export async function pasadaLectura(d: DependenciasLectura): Promise<ResultadoLe
     r.conflictosNuevos = abrirConflictos(registro, cambios, leidoEn);
     r.camposCambiados = cambios.length;
     for (const sku of tocados) recalcular(registro, sku);
-    alertarPreciosCero(registro, (id) => d.coreinbox.urlProducto(id), leidoEn);
+    alertarPreciosCero(registro, urlsFicha(d), leidoEn);
     nombresCambiaron ||= cambios.some((c) => c.campo === 'nombre' && c.sistema !== 'emite');
     if (historicosCambiaron || nombresCambiaron || nuevos.size > 0) {
       recalcularEmpates(registro, leidoEn);
@@ -425,63 +426,81 @@ export function recalcularEmpates(registro: RegistroCatalogo, en: string): void 
   });
 }
 
+/** Dónde abre una persona la ficha de un producto en cada sistema que alerta el precio 0. */
+export type UrlsFicha = Record<SistemaPrecioCero, (idExterno: string) => string>;
+
+/** Las fichas en la interfaz de Coreinbox y de Emite DTE (no en la API). */
+export const urlsFicha = (d: {
+  coreinbox: { urlFicha(id: string): string };
+  emite: { urlFicha(id: string): string };
+}): UrlsFicha => ({
+  coreinbox: (id) => d.coreinbox.urlFicha(id),
+  emite: (id) => d.emite.urlFicha(id),
+});
+
 /**
- * Lleva a la bitácora (`catalogo_eventos`) la entrada y la salida de cada producto de Coreinbox,
- * con o sin SKU, de la alerta de precio 0: `precio_cero` cuando entra (no en cada pasada, mientras
- * siga en 0) y `precio_corregido` cuando deja de estar en 0 o ya no se lee. Va por id de Coreinbox
- * (clave `coreinbox:{id}|precio_cero`), así que ponerle o cambiarle el SKU no repite el evento. El
- * mensaje es el enlace al producto en Coreinbox. Devuelve cuántos eventos registró.
+ * Lleva a la bitácora (`catalogo_eventos`) la entrada y la salida de cada producto de Coreinbox
+ * (con o sin SKU) y de Emite DTE de la alerta de precio 0: `precio_cero` cuando entra (no en cada
+ * pasada, mientras siga en 0) y `precio_corregido` cuando deja de estar en 0 o ya no se lee. Va
+ * por sistema e id (clave `{sistema}:{id}|precio_cero`), así que ponerle o cambiarle el SKU no
+ * repite el evento. El mensaje es el enlace a la ficha del producto en ese sistema. Devuelve
+ * cuántos eventos registró.
  */
 export function alertarPreciosCero(
   registro: RegistroCatalogo,
-  url: (idExterno: string) => string,
+  urls: UrlsFicha,
   en: string,
 ): number {
-  const enCero = registro.preciosCeroCoreinbox();
-  const abiertas = registro.alertasPrecioCero();
   let n = 0;
+  const enCeroPor: Partial<Record<SistemaPrecioCero, number>> = {};
   registro.transaccion(() => {
-    for (const p of enCero) {
-      if (abiertas.has(p.idExterno)) continue;
-      registro.registrarEvento({
-        en,
-        estado: 'precio_cero',
-        sku: p.sku ?? '',
-        sistema: 'coreinbox',
-        campo: 'precio',
-        antes: null,
-        valor: p.precio,
-        mensaje: url(p.idExterno),
-        idExterno: p.idExterno,
-        clave: claveAlertaPrecioCero(p.idExterno),
-      });
-      n++;
-    }
-    const siguen = new Set(enCero.map((p) => p.idExterno));
-    for (const [id, abierta] of abiertas) {
-      if (siguen.has(id)) continue;
-      const actual = registro.precioLeidoCoreinbox(id);
-      registro.registrarEvento({
-        en,
-        estado: 'precio_corregido',
-        sku: actual?.sku ?? abierta.sku,
-        sistema: 'coreinbox',
-        campo: 'precio',
-        antes: abierta.valor,
-        valor: actual?.precio ?? null,
-        mensaje: url(id),
-        idExterno: id,
-        clave: claveAlertaPrecioCero(id),
-      });
-      n++;
+    for (const sistema of SISTEMAS_PRECIO_CERO) {
+      const url = urls[sistema];
+      const enCero = registro.preciosCero(sistema);
+      const abiertas = registro.alertasPrecioCero(sistema);
+      enCeroPor[sistema] = enCero.length;
+      for (const p of enCero) {
+        if (abiertas.has(p.idExterno)) continue;
+        registro.registrarEvento({
+          en,
+          estado: 'precio_cero',
+          sku: p.sku ?? '',
+          sistema,
+          campo: 'precio',
+          antes: null,
+          valor: p.precio,
+          mensaje: url(p.idExterno),
+          idExterno: p.idExterno,
+          clave: claveAlertaPrecioCero(sistema, p.idExterno),
+        });
+        n++;
+      }
+      const siguen = new Set(enCero.map((p) => p.idExterno));
+      for (const [id, abierta] of abiertas) {
+        if (siguen.has(id)) continue;
+        const actual = registro.precioLeido(sistema, id);
+        registro.registrarEvento({
+          en,
+          estado: 'precio_corregido',
+          sku: actual?.sku ?? abierta.sku,
+          sistema,
+          campo: 'precio',
+          antes: abierta.valor,
+          valor: actual?.precio ?? null,
+          mensaje: url(id),
+          idExterno: id,
+          clave: claveAlertaPrecioCero(sistema, id),
+        });
+        n++;
+      }
     }
   });
-  if (n > 0) log('info', 'alertas de precio 0 en Coreinbox', { eventos: n, enCero: enCero.length });
+  if (n > 0) log('info', 'alertas de precio 0', { eventos: n, enCero: enCeroPor });
   return n;
 }
 
-export const claveAlertaPrecioCero = (idCoreinbox: string): string =>
-  `coreinbox:${idCoreinbox}|precio_cero`;
+export const claveAlertaPrecioCero = (sistema: SistemaPrecioCero, id: string): string =>
+  `${sistema}:${id}|precio_cero`;
 
 /**
  * Un conflicto es un mismo campo en «último cambio» cambiado en dos sistemas desde la última
@@ -496,8 +515,8 @@ function abrirConflictos(registro: RegistroCatalogo, cambios: CambioCampo[], en:
   for (const c of cambios) {
     if (!(CAMPOS_COMPARTIDOS as readonly string[]).includes(c.campo)) continue;
     // Quedar sin valor (la web sin precio) no es un cambio que pueda chocar con otro, ni pasar a
-    // precio 0 en Coreinbox (es un error de datos que se alerta).
-    if (c.despues === null || esPrecioCeroCoreinbox(c.sistema, c.campo, c.despues)) continue;
+    // precio 0 en Coreinbox o en Emite DTE (es un error de datos que se alerta).
+    if (c.despues === null || esPrecioCero(c.sistema, c.campo, c.despues)) continue;
     if (modoDe(reglas, c.sku, c.campo).modo !== 'ultimo') continue;
     const clave = `${c.sku}\u0000${c.campo}`;
     porCampo.set(clave, [...(porCampo.get(clave) ?? []), c]);

@@ -91,7 +91,7 @@ function emiteDe(e: Evento, enlaces: Enlaces): Html {
   );
 }
 
-/** Coreinbox no tiene URL pública en la configuración: los ids van sin enlace. */
+/** Los ids van sin enlace (una alerta lleva el enlace a la ficha en el detalle). */
 function origenDe(e: Evento): Html {
   const id = html`<span class="id tenue">${e.idExterno ?? ''}</span>`;
   if (e.tipo === 'cotizacion') return html`${e.referencia ?? ''} ${id}`;
@@ -100,7 +100,7 @@ function origenDe(e: Evento): Html {
   if (e.tipo === 'accion') return html`acción ${id}`;
   if (e.tipo === 'escritura')
     return html`${e.sistema ?? ''}${e.campo ? html` · ${e.campo}` : ''} ${id}`;
-  if (e.tipo === 'alerta') return html`Coreinbox ${id}`;
+  if (e.tipo === 'alerta') return html`${nombreSistema(e.sistema)} ${id}`;
   return id;
 }
 
@@ -110,11 +110,14 @@ function detalleDe(e: Evento): Html | string {
   if (e.tipo === 'accion')
     return e.mensaje ? html`por ${e.mensaje}` : html`<span class="tenue">sin usuario</span>`;
   if (e.tipo === 'alerta') {
+    const sistema = nombreSistema(e.sistema);
     const texto =
-      e.estado === 'precio_cero'
-        ? 'Precio 0 en Coreinbox: corregirlo o eliminarlo allá'
-        : 'Ya no está en 0 en Coreinbox';
-    return html`${texto} · ${enlaceExterno(e.mensaje, 'ver en Coreinbox')}`;
+      e.estado !== 'precio_cero'
+        ? `Ya no está en 0 en ${sistema}`
+        : e.sistema === 'emite'
+          ? `Precio 0 en ${sistema}: corregirlo allá`
+          : `Precio 0 en ${sistema}: corregirlo o eliminarlo allá`;
+    return html`${texto} · ${enlaceExterno(e.mensaje, `ver en ${sistema}`)}`;
   }
   return e.mensaje ?? nada;
 }
@@ -175,6 +178,11 @@ const SISTEMA_EN_TEXTO: Record<SistemaCatalogo, string> = {
   emite: 'Emite DTE',
 };
 
+/** El sistema de un evento en texto (un evento de antes sin sistema, como Coreinbox). */
+function nombreSistema(sistema: string | null): string {
+  return SISTEMA_EN_TEXTO[(sistema ?? 'coreinbox') as SistemaCatalogo] ?? sistema ?? '';
+}
+
 /** Las combinaciones de presencia en el orden en que se muestran, con su texto. */
 const PRESENCIAS: Array<[SistemaCatalogo[], string]> = [
   [['coreinbox', 'woocommerce', 'emite'], 'En los tres'],
@@ -225,10 +233,26 @@ function presencia(r: ResumenCatalogo, base: string): Html {
 }
 
 /**
- * Productos de Coreinbox con precio 0: un error de datos que se corrige allá. Con alguno, destacado y
- * con enlace a cada lista.
+ * Productos de Coreinbox y de Emite DTE con precio 0: un error de datos que se corrige allá. Con
+ * alguno, destacado y con enlace a cada lista.
  */
 function precioCero(r: ResumenCatalogo, base: string): Html {
+  return html`${precioCeroCoreinbox(r, base)} ${precioCeroEmite(r, base)}`;
+}
+
+function precioCeroEmite(r: ResumenCatalogo, base: string): Html {
+  const n = r.precioCeroEmite;
+  if (n === 0) {
+    return html`<dt>Precio 0 en Emite DTE</dt>
+      <dd>${cifra(0)}</dd>`;
+  }
+  return html`<dt class="mal"><strong>Precio 0 en Emite DTE</strong></dt>
+    <dd class="mal">
+      <a href="${base}productos?precio_cero_emite=1"><strong>${cifra(n)}</strong></a>
+    </dd>`;
+}
+
+function precioCeroCoreinbox(r: ResumenCatalogo, base: string): Html {
   const { total, conSku, sinSku } = r.precioCeroCoreinbox;
   if (total === 0) {
     return html`<dt>Precio 0 en Coreinbox</dt>

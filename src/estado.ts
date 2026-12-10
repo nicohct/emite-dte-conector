@@ -69,7 +69,7 @@ export interface Evento {
    * `creada`/`error` (cotización), `sincronizado`/`omitido`/`error` (producto), `visto`
    * (webhook), `abierto`/`resuelto` (conflicto), `propuesto`/`confirmado`/`rechazado` (empate),
    * el nombre de la acción, `escrito`/`revertido`/`creado`/`adoptado`/`fusionado`/`error`
-   * (escritura) o `precio_cero`/`precio_corregido` (alerta de precio 0 en Coreinbox).
+   * (escritura) o `precio_cero`/`precio_corregido` (alerta de precio 0 en Coreinbox o Emite DTE).
    */
   estado: string;
   en: string;
@@ -79,7 +79,7 @@ export interface Evento {
   sku: string | null;
   /**
    * Error, motivo, número de cotización, campo en conflicto, usuario de la acción o, en una
-   * alerta, el enlace al producto en Coreinbox.
+   * alerta, el enlace a la ficha del producto en Coreinbox o en Emite DTE.
    */
   mensaje: string | null;
   /** Número de la cotización en Coreinbox (también con error); null en los demás tipos. */

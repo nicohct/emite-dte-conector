@@ -10,12 +10,6 @@ Problemas conocidos, atajos y pruebas que faltan. Lo que es una funcionalidad di
   pruebas con dobles. Certificación y producción leen el mismo Coreinbox, así que la primera prueba
   real de esa escritura será la de producción: hacerla con la simulación de la primera pasada
   revisada y con un respaldo del estado.
-- **Precio 0 leído desde Emite DTE.** Se trata como un precio más. Debería alertar igual que el de
-  Coreinbox (PR 13). En curso en el PR de ajustes de precio 0.
-- **El formulario del panel acepta precio 0.** El alta y la edición deberían rechazarlo. En curso
-  en el PR de ajustes de precio 0.
-- **«Ver en Coreinbox» apunta a la API.** El enlace de los avisos abre la URL de la API y no la
-  ficha del producto en el CRM. En curso en el PR de ajustes de precio 0.
 - **Un histórico adoptado sigue con `origen=historial`.** La API de Emite DTE no deja cambiarlo
   (pedido al núcleo), así que el núcleo lo sigue contando entre los históricos.
 - **La categoría no se puede quitar en Emite DTE.** El PATCH no acepta `categoria: null`. Cuando
@@ -32,6 +26,10 @@ Problemas conocidos, atajos y pruebas que faltan. Lo que es una funcionalidad di
 
 ## Resueltos
 
+- **Precio 0 leído desde Emite DTE se trataba como un precio más, el formulario del panel aceptaba
+  precio 0 y «ver en Coreinbox» abría la API.** Resuelto en el PR 15: alerta y contador
+  `precioCeroEmite`, el formulario rechaza 0 y el enlace abre la ficha en el CRM
+  (`COREINBOX_WEB_URL`, opcional).
 - **Precio 0 o vacío de la web pisaba los precios de Coreinbox.** Resuelto en el PR 12: es «sin
   precio», no es canónico y el hub no escribe precio en la web donde no lo hay.
 - **Con `Referrer-Policy: no-referrer` los formularios del panel mandaban `Origin: null`** y el

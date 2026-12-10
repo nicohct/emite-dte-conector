@@ -67,6 +67,7 @@ describe('Salud', () => {
             empatesPropuestos: 0,
             sinSku: 0,
             precioCeroCoreinbox: { total: 0, conSku: 0, sinSku: 0 },
+            precioCeroEmite: 0,
           },
           ultimaPasada: null,
           ultimaFalla: null,

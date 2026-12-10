@@ -55,6 +55,7 @@ import {
   horaUtc,
   recalcular,
   recalcularTodo,
+  urlsFicha,
 } from './lectura.js';
 
 export interface DependenciasEscritura {
@@ -648,7 +649,7 @@ export async function pasadaEscritura(d: DependenciasEscritura): Promise<Resulta
     recalcular(registro, sku);
   }
   // Un precio del panel escrito en Coreinbox cierra su alerta de precio 0 en esta misma pasada.
-  alertarPreciosCero(registro, (id) => d.coreinbox.urlProducto(id), en);
+  alertarPreciosCero(registro, urlsFicha(d), en);
   r.revisados = intentados.size;
   return r;
 }

@@ -150,10 +150,12 @@ export class ErrorEmite extends Error {
 }
 
 export class EmiteDte {
+  /** `web` es la URL con que la gente abre Emite DTE (`EMITE_URL_PUBLICA`); por omisión, `base`. */
   constructor(
     private readonly base: string,
     private readonly apiKey: string,
     private readonly http: typeof fetch = fetch,
+    private readonly web: string = base,
   ) {}
 
   /** `POST /cotizaciones`: con el mismo `origen` repetido, Emite DTE devuelve la que ya existe. */
@@ -206,6 +208,11 @@ export class EmiteDte {
   /** URL del producto en la API. */
   urlProducto(id: string): string {
     return `${this.base}/api/v1/productos/${encodeURIComponent(id)}`;
+  }
+
+  /** URL de la ficha del producto en la interfaz de Emite DTE (ruta `/productos/:id`). */
+  urlFicha(id: string): string {
+    return `${this.web}/productos/${encodeURIComponent(id)}`;
   }
 
   crearProducto(datos: ProductoNuevo): Promise<ProductoEmite> {

@@ -115,6 +115,14 @@ describe('EmiteDte: urlProducto', () => {
     const emite = new EmiteDte(BASE, 'edte_prueba', doble(json({})).http);
     expect(emite.urlProducto('x y')).toBe('http://app:3000/api/v1/productos/x%20y');
   });
+
+  it('urlFicha abre la ficha en la interfaz (/productos/:id) con la URL pública', () => {
+    expect(new EmiteDte(BASE, 'edte_prueba').urlFicha('x y')).toBe(
+      'http://app:3000/productos/x%20y',
+    );
+    const publica = new EmiteDte(BASE, 'edte_prueba', fetch, 'https://facturacion.example.com');
+    expect(publica.urlFicha('p-1')).toBe('https://facturacion.example.com/productos/p-1');
+  });
 });
 
 describe('EmiteDte: errores', () => {

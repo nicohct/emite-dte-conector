@@ -6,7 +6,8 @@ import { SISTEMAS_CATALOGO, type SistemaCatalogo } from './estado-catalogo.js';
 export type NombreFlujo = 'cotizaciones' | 'productos' | 'pedidos';
 
 export interface Config {
-  coreinbox: { url: string; apiKey: string; tipoActividad: string };
+  /** `urlWeb`: con la que la gente abre Coreinbox (`COREINBOX_WEB_URL`; por omisión `url`). */
+  coreinbox: { url: string; urlWeb: string; apiKey: string; tipoActividad: string };
   emite: {
     url: string;
     urlPublica: string;
@@ -79,9 +80,11 @@ export function leerConfig(env: NodeJS.ProcessEnv = process.env): Config {
     avisos.push('FLUJO_PEDIDOS: el flujo de pedidos no está implementado todavía; se ignora');
   }
 
+  const coreinboxUrl = sinBarra(exigir('COREINBOX_URL'));
   return {
     coreinbox: {
-      url: sinBarra(exigir('COREINBOX_URL')),
+      url: coreinboxUrl,
+      urlWeb: sinBarra(env.COREINBOX_WEB_URL?.trim() || coreinboxUrl),
       apiKey: exigir('COREINBOX_API_KEY'),
       tipoActividad: env.COREINBOX_TIPO_ACTIVIDAD?.trim() || TIPO_ACTIVIDAD_NOTA,
     },

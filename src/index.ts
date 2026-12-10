@@ -25,8 +25,13 @@ const desdeWebCambio = estado.catalogo.fijarCrearEnCoreinboxDesdeWeb(
 );
 if (migrado || desdeWebCambio) recalcularTodo(estado.catalogo);
 if (migrado) log('info', 'registro del catálogo puesto al día y recalculado');
-const coreinbox = new Coreinbox(config.coreinbox.url, config.coreinbox.apiKey);
-const emite = new EmiteDte(config.emite.url, config.emite.apiKey);
+const coreinbox = new Coreinbox(
+  config.coreinbox.url,
+  config.coreinbox.apiKey,
+  fetch,
+  config.coreinbox.urlWeb,
+);
+const emite = new EmiteDte(config.emite.url, config.emite.apiKey, fetch, config.emite.urlPublica);
 const woocommerce = config.woocommerce ? new WooCommerce(config.woocommerce) : null;
 const salud = new Salud(estado, config.flujos);
 configurarCatalogo({ estado, clave: config.catalogoApiKey });

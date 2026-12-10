@@ -10,6 +10,8 @@ import type {
   ValorCampo,
 } from '../../estado-catalogo.js';
 import {
+  AVISO_PRECIO_CERO_COREINBOX,
+  AVISO_PRECIO_CERO_EMITE,
   brutoDesdeNeto,
   calcularProducto,
   comparable,
@@ -1024,11 +1026,14 @@ describe('calcularProducto: la web sin precio', () => {
     expect(precioEn(p, 'woocommerce')).toBeUndefined();
   });
 
-  it('con 0 en todos lados queda el 0 de Emite DTE, pero no se le escribe a nadie', () => {
+  it('con 0 en todos lados no hay precio canónico, hay dos avisos y no se le escribe a nadie', () => {
     const p = calcularProducto(
       entrada({ lecturas: tres(null, 0, 0), visibilidad: decision('aprobado') }),
     );
-    expect(p.canonico.precio).toMatchObject({ valor: 0, fuente: 'emite' });
+    expect(p.canonico.precio).toMatchObject({ valor: null, fuente: null });
+    expect(p.avisos).toEqual(
+      expect.arrayContaining([AVISO_PRECIO_CERO_COREINBOX, AVISO_PRECIO_CERO_EMITE]),
+    );
     expect(p.escrituras).toEqual([]);
   });
 

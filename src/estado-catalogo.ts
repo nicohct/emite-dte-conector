@@ -177,8 +177,9 @@ export interface EscrituraPlaneada {
 
 /**
  * Qué hizo la escritura (o qué le pasó), para `Estado.eventos`. `precio_cero` y
- * `precio_corregido` no son escrituras: son la entrada y la salida de un producto de Coreinbox de
- * la alerta de precio 0 (el evento lleva el id de Coreinbox, y el SKU vacío si no tiene).
+ * `precio_corregido` no son escrituras: son la entrada y la salida de un producto de Coreinbox o de
+ * Emite DTE de la alerta de precio 0 (el evento lleva el sistema y su id, y el SKU vacío si no
+ * tiene).
  */
 export type EstadoEventoCatalogo =
   | 'escrito'
@@ -328,6 +329,8 @@ export interface FiltroCatalogo {
   pendientes?: boolean;
   /** Coreinbox lo tiene con precio 0 o menos (alerta: hay que corregirlo allá). */
   precioCero?: boolean;
+  /** Emite DTE lo tiene con precio 0 o menos (alerta: hay que corregirlo allá). */
+  precioCeroEmite?: boolean;
 }
 
 /** En qué sistemas está un SKU, como clave: los presentes en orden, unidos por `+` (o `ninguno`). */
@@ -348,6 +351,8 @@ export interface ResumenCatalogo {
   sinSku: number;
   /** Productos de Coreinbox con precio 0 o menos (error de datos que se corrige allá). */
   precioCeroCoreinbox: { total: number; conSku: number; sinSku: number };
+  /** Productos de Emite DTE con precio 0 o menos (todos con SKU: los sin código no se leen). */
+  precioCeroEmite: number;
 }
 
 export const clavePresencia = (presentes: readonly SistemaCatalogo[]): ClavePresencia =>
@@ -356,21 +361,26 @@ export const clavePresencia = (presentes: readonly SistemaCatalogo[]): ClavePres
     : 'ninguno';
 
 /** Versión de lo guardado; `migrar` lleva lo anterior a ella. */
-export const VERSION_REGISTRO = 3;
+export const VERSION_REGISTRO = 4;
+
+/** Los sistemas en que un precio 0 es un error de datos (el mismo `SISTEMAS_PRECIO_CERO` del cálculo). */
+type SistemaPrecioCero = 'coreinbox' | 'emite';
 
 /**
- * El precio guardado de Coreinbox (`c`, una fila de `catalogo_campos`) es 0 o menos. Los valores van
- * en JSON: `null` es sin precio (otra moneda).
+ * El precio guardado de un sistema (`c`, una fila de `catalogo_campos`) es 0 o menos. Los valores
+ * van en JSON: `null` es sin precio (otra moneda). `sistema` es siempre una constante del código.
  */
-const PRECIO_CERO_EN_CAMPO = `c.sistema = 'coreinbox' AND c.campo = 'precio' AND c.valor != 'null'
+const precioCeroEnCampo = (sistema: SistemaPrecioCero) =>
+  `c.sistema = '${sistema}' AND c.campo = 'precio' AND c.valor != 'null'
   AND CAST(c.valor AS REAL) <= 0`;
 /** Lo mismo en una fila (`s`) de `catalogo_sin_sku`. */
-const PRECIO_CERO_SIN_SKU = `s.sistema = 'coreinbox' AND s.precio IS NOT NULL AND s.precio <= 0`;
-/** Los SKU (de `p`) cuya lectura de Coreinbox tiene precio 0 o menos. */
-const SKU_CON_PRECIO_CERO = `EXISTS (
+const precioCeroSinSku = (sistema: SistemaPrecioCero) =>
+  `s.sistema = '${sistema}' AND s.precio IS NOT NULL AND s.precio <= 0`;
+/** Los SKU (de `p`) cuya lectura de ese sistema tiene precio 0 o menos. */
+const skuConPrecioCero = (sistema: SistemaPrecioCero) => `EXISTS (
   SELECT 1 FROM catalogo_campos c
   JOIN catalogo_ids i ON i.sku = c.sku AND i.sistema = c.sistema
-  WHERE c.sku = p.sku AND ${PRECIO_CERO_EN_CAMPO})`;
+  WHERE c.sku = p.sku AND ${precioCeroEnCampo(sistema)})`;
 
 type Fila = Record<string, unknown>;
 const json = (v: unknown): string => JSON.stringify(v);
@@ -483,6 +493,8 @@ export class RegistroCatalogo {
    *   no cambia (el 0 sigue guardado: es lo que levanta la alerta); los conflictos abiertos de
    *   precio pierden el 0 de Coreinbox igual que en la 2. El recálculo pone el aviso y deja de
    *   planificar escrituras de ese 0, y la pasada siguiente registra el evento de cada uno.
+   * - **4:** lo mismo que la 3 con el precio 0 de Emite DTE: lo leído no cambia y los conflictos
+   *   abiertos de precio pierden el 0 de Emite DTE.
    */
   migrar(): boolean {
     const version = Number(this.claves.leer('catalogo_version') ?? '1');
@@ -521,6 +533,9 @@ export class RegistroCatalogo {
       }
       if (version < 3) {
         sacarDeConflictos('coreinbox', (v) => typeof v === 'number' && v <= 0);
+      }
+      if (version < 4) {
+        sacarDeConflictos('emite', (v) => typeof v === 'number' && v <= 0);
       }
       this.claves.guardar('catalogo_version', String(VERSION_REGISTRO));
     });
@@ -860,7 +875,8 @@ export class RegistroCatalogo {
         `EXISTS (SELECT 1 FROM catalogo_empates e WHERE e.sku = p.sku AND e.estado = 'propuesto')`,
       );
     }
-    if (filtro.precioCero) donde.push(SKU_CON_PRECIO_CERO);
+    if (filtro.precioCero) donde.push(skuConPrecioCero('coreinbox'));
+    if (filtro.precioCeroEmite) donde.push(skuConPrecioCero('emite'));
     if (filtro.pendientes) {
       donde.push(
         `(EXISTS (SELECT 1 FROM catalogo_altas a WHERE a.sku = p.sku)
@@ -1467,16 +1483,19 @@ export class RegistroCatalogo {
       );
   }
 
-  /** Los productos de Coreinbox con precio 0 o menos, con SKU (`sku`) y sin SKU (`sku` null). */
-  preciosCeroCoreinbox(): Array<{ idExterno: string; sku: string | null; precio: number }> {
+  /** Los productos de un sistema con precio 0 o menos, con SKU (`sku`) y sin SKU (`sku` null). */
+  preciosCero(
+    sistema: SistemaPrecioCero,
+  ): Array<{ idExterno: string; sku: string | null; precio: number }> {
     const filas = this.db
       .prepare(
         `SELECT i.id_externo, i.sku, CAST(c.valor AS REAL) AS precio
          FROM catalogo_campos c
          JOIN catalogo_ids i ON i.sku = c.sku AND i.sistema = c.sistema
-         WHERE ${PRECIO_CERO_EN_CAMPO}
+         WHERE ${precioCeroEnCampo(sistema)}
          UNION ALL
-         SELECT s.id_externo, NULL, s.precio FROM catalogo_sin_sku s WHERE ${PRECIO_CERO_SIN_SKU}
+         SELECT s.id_externo, NULL, s.precio FROM catalogo_sin_sku s
+         WHERE ${precioCeroSinSku(sistema)}
          ORDER BY 1`,
       )
       .all() as Fila[];
@@ -1487,36 +1506,39 @@ export class RegistroCatalogo {
     }));
   }
 
-  /** El precio leído hoy de un producto de Coreinbox (con o sin SKU); null si ya no se lee. */
-  precioLeidoCoreinbox(idExterno: string): { sku: string; precio: ValorCampo } | null {
+  /** El precio leído hoy de un producto de un sistema (con o sin SKU); null si ya no se lee. */
+  precioLeido(
+    sistema: SistemaPrecioCero,
+    idExterno: string,
+  ): { sku: string; precio: ValorCampo } | null {
     const conSku = this.db
       .prepare(
         `SELECT i.sku, c.valor FROM catalogo_ids i
          LEFT JOIN catalogo_campos c ON c.sku = i.sku AND c.sistema = i.sistema AND c.campo = 'precio'
-         WHERE i.sistema = 'coreinbox' AND i.id_externo = ?`,
+         WHERE i.sistema = ? AND i.id_externo = ?`,
       )
-      .get(idExterno) as Fila | undefined;
+      .get(sistema, idExterno) as Fila | undefined;
     if (conSku)
       return { sku: conSku.sku as string, precio: deJson<ValorCampo>(conSku.valor, null) };
     const sinSku = this.db
-      .prepare(`SELECT precio FROM catalogo_sin_sku WHERE sistema = 'coreinbox' AND id_externo = ?`)
-      .get(idExterno) as Fila | undefined;
+      .prepare(`SELECT precio FROM catalogo_sin_sku WHERE sistema = ? AND id_externo = ?`)
+      .get(sistema, idExterno) as Fila | undefined;
     return sinSku ? { sku: '', precio: (sinSku.precio as number | null) ?? null } : null;
   }
 
   /**
-   * Las alertas de precio 0 abiertas en la bitácora, por id de Coreinbox: las de último evento
+   * Las alertas de precio 0 abiertas en la bitácora de un sistema, por su id: las de último evento
    * `precio_cero` (sin un `precio_corregido` después).
    */
-  alertasPrecioCero(): Map<string, EventoCatalogo> {
+  alertasPrecioCero(sistema: SistemaPrecioCero): Map<string, EventoCatalogo> {
     const filas = this.db
       .prepare(
         `SELECT * FROM catalogo_eventos WHERE id IN (
            SELECT MAX(id) FROM catalogo_eventos
            WHERE estado IN ('precio_cero', 'precio_corregido') GROUP BY clave
-         ) AND estado = 'precio_cero'`,
+         ) AND estado = 'precio_cero' AND sistema = ?`,
       )
-      .all() as Fila[];
+      .all(sistema) as Fila[];
     return new Map(filas.map((f) => [f.id_externo as string, eventoDesdeFila(f)]));
   }
 
@@ -1582,10 +1604,10 @@ export class RegistroCatalogo {
       presencia[clavePresencia(SISTEMAS_CATALOGO.filter((s) => f[s] === 1))] = f.n;
     }
     const conSku = uno(
-      `SELECT COUNT(*) AS n FROM catalogo_productos p WHERE ${SKU_CON_PRECIO_CERO}`,
+      `SELECT COUNT(*) AS n FROM catalogo_productos p WHERE ${skuConPrecioCero('coreinbox')}`,
     );
     const sinSkuCero = uno(
-      `SELECT COUNT(*) AS n FROM catalogo_sin_sku s WHERE ${PRECIO_CERO_SIN_SKU}`,
+      `SELECT COUNT(*) AS n FROM catalogo_sin_sku s WHERE ${precioCeroSinSku('coreinbox')}`,
     );
     return {
       skus: uno('SELECT COUNT(*) AS n FROM catalogo_productos'),
@@ -1602,6 +1624,9 @@ export class RegistroCatalogo {
       ),
       sinSku: uno('SELECT COUNT(*) AS n FROM catalogo_sin_sku'),
       precioCeroCoreinbox: { total: conSku + sinSkuCero, conSku, sinSku: sinSkuCero },
+      precioCeroEmite: uno(
+        `SELECT COUNT(*) AS n FROM catalogo_productos p WHERE ${skuConPrecioCero('emite')}`,
+      ),
     };
   }
 }

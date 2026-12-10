@@ -63,7 +63,7 @@ export const CAMPOS_EDITABLES: readonly CampoCatalogo[] = CAMPOS_CATALOGO;
 
 /**
  * Valida el valor de un campo del panel y lo deja como se guarda: nombre sin espacios de más (1 a
- * 80), precio bruto entero ≥ 0, tipo `bien` o `servicio`, categoría de las leídas en Coreinbox (si
+ * 80), precio bruto entero mayor que 0 (un 0 es un error de datos, no «a cotizar»), tipo `bien` o `servicio`, categoría de las leídas en Coreinbox (si
  * el registro no tiene ninguna, cualquiera) y `activo`/`exento` booleanos.
  */
 function validarCampo(registro: RegistroCatalogo, campo: CampoCatalogo, v: unknown): ValorCampo {
@@ -76,8 +76,13 @@ function validarCampo(registro: RegistroCatalogo, campo: CampoCatalogo, v: unkno
       return nombre;
     }
     case 'precio':
-      if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) {
-        throw new ErrorPeticion('el precio debe ser un bruto entero en pesos, 0 o más');
+      if (typeof v === 'number' && v === 0) {
+        throw new ErrorPeticion(
+          'el precio no puede ser 0: un precio 0 es un error de datos (poner el bruto en pesos)',
+        );
+      }
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < 1) {
+        throw new ErrorPeticion('el precio debe ser un bruto entero en pesos, mayor que 0');
       }
       return v;
     case 'tipo':

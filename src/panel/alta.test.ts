@@ -162,6 +162,21 @@ describe('alta desde el panel', () => {
     expect(m.estado.catalogo.altas()).toEqual([]);
   });
 
+  it('un precio 0 vuelve con un mensaje claro en el formulario y no crea nada', async () => {
+    const { m, base } = await montar(true);
+    const nuevo = await pagina(base, 'productos/nuevo');
+    expect(nuevo.html).toMatch(/name="precio" min="1"/);
+    const r = await enviar(base, 'alta', [...sin(ALTA, 'precio'), ['precio', '0']]);
+    expect(r.status).toBe(303);
+    const q = consulta(r.headers.get('location'));
+    expect(q.get('aplicadas')).toBe('0');
+    expect(q.getAll('error').join(' ')).toContain('el precio no puede ser 0');
+    expect(m.estado.catalogo.altas()).toEqual([]);
+    const vuelta = await pagina(base, `productos?${q.toString()}`);
+    expect(vuelta.html).toContain('role="status"');
+    expect(vuelta.html).toContain('el precio no puede ser 0');
+  });
+
   it('un servicio aprobado para la web vuelve con error', async () => {
     const { m, base } = await montar(true);
     const r = await enviar(base, 'alta', [
@@ -231,6 +246,38 @@ describe('edición desde el panel', () => {
     expect(despues.html).toContain('Válvula esfera 3/4');
     expect(despues.html).toContain(USUARIO);
     expect(skusDeFilas((await pagina(base, 'productos?pendientes=1')).html)).toEqual(['SKU-001']);
+  });
+
+  it('una edición del precio a 0 vuelve con un mensaje claro y no queda pendiente', async () => {
+    const { m, base } = await montar(true);
+    const ficha = await pagina(base, 'productos/SKU-001');
+    expect(ficha.html).toMatch(/name="precio" min="1"/);
+    const r = await enviar(base, 'edicion', [
+      ['volver', 'productos/SKU-001'],
+      ['sku', 'SKU-001'],
+      ['precio', '0'],
+      ['antes_precio', '5000'],
+    ]);
+    const q = consulta(r.headers.get('location'));
+    expect(q.get('aplicadas')).toBe('0');
+    expect(q.getAll('error').join(' ')).toContain('el precio no puede ser 0');
+    expect(m.estado.catalogo.pendientes()).toEqual([]);
+    const vuelta = await pagina(base, `productos/SKU-001?${q.toString()}`);
+    expect(vuelta.html).toContain('el precio no puede ser 0');
+  });
+
+  it('un precio vacío que no cambia sigue permitido en la edición', async () => {
+    const { m, base } = await montar(true);
+    const r = await enviar(base, 'edicion', [
+      ['volver', 'productos/SKU-001'],
+      ['sku', 'SKU-001'],
+      ['nombre', 'Válvula esfera 3/4'],
+      ['antes_nombre', 'Válvula esfera 1/2'],
+      ['precio', ''],
+      ['antes_precio', ''],
+    ]);
+    expect(consulta(r.headers.get('location')).get('aplicadas')).toBe('1');
+    expect(m.estado.catalogo.pendientes('SKU-001').map((p) => p.campo)).toEqual(['nombre']);
   });
 
   it('sin cambios vuelve con el error de la acción', async () => {

@@ -19,19 +19,19 @@ ADR-031). Aquí está sólo el estado de las fases.
 | Crear en Coreinbox desde la web       | Lo publicado en la web con SKU se crea en Coreinbox (`COREINBOX_CREAR_DESDE_WEB`)              | 11       | 2026-11-18 |
 | Web sin precio y presencia            | Precio 0 o vacío de la web es «sin precio»; filtros de presencia por sistema                   | 12       | 2026-11-18 |
 | Alerta de precio 0 en Coreinbox       | Aviso y contador en panel y salud; el 0 no se propaga                                          | 13       | 2026-11-19 |
+| Documentación del proyecto            | `ROADMAP`, `BACKLOG`, `TECH_DEBT` y `DEVLOG`                                                   | 14       | 2026-12-10 |
+| Precio 0 en Emite DTE y en el panel   | Alerta de precio 0 en Emite DTE, el formulario rechaza 0, «ver en Coreinbox» abre el CRM       | 15       | 2026-12-10 |
 
 ## En curso
 
-**Encendido de la escritura.** Todo lo de arriba está desplegado. En certificación el catálogo
+**Encendido de la escritura.** Todo lo de arriba hasta el PR 13 está desplegado; el PR 15 está
+fusionado y sin desplegar. En certificación el catálogo
 escribe sólo hacia Emite DTE (`PRODUCTOS_ESCRIBIR_SISTEMAS=emite`), y ya confirmó que el Emite
 DTE real acepta las creaciones. Producción sigue en sólo lectura hasta decidir los empates
 propuestos.
 
-Etapa actual, cerrar lo abierto:
-
-- Documentación del repositorio (este archivo, `BACKLOG.md`, `TECH_DEBT.md`, `DEVLOG.md`).
-- Ajustes de precio 0 (PR propio): precio 0 en Emite DTE, precio 0 rechazado en el formulario del panel y enlace «ver en
-  Coreinbox» a la interfaz del CRM.
+Etapa actual, cerrar lo abierto: la documentación (PR 14) y los ajustes de precio 0 (PR 15)
+están fusionados. Falta desplegar el PR 15 y que el registro migre solo a la versión 4.
 
 ## Planificadas (por etapas, sin fechas)
 

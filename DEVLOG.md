@@ -7,11 +7,16 @@ repositorio de Emite DTE (`docs/10-conector-hub.md`, ADR-031 y su `DEVLOG.md`).
 
 - Se crean `ROADMAP.md`, `BACKLOG.md`, `TECH_DEBT.md` y este archivo, que el estándar de proyectos
   pide desde el día 1 y faltaban. Se reconstruyen desde el historial de PR y el plan del hub.
-- Las etapas que siguen, sin fechas: cerrar lo abierto (estos documentos y los ajustes de precio 0), producción
+- Las etapas que siguen, sin fechas: cerrar lo abierto (estos documentos y los ajustes de precio 0, PR 14 y 15), producción
   escribe hacia Emite DTE, producción escribe hacia Coreinbox y la web, archivos de paso, pedidos
   web, y el diseño de «el conector manda».
-- Ajustes de precio 0 en curso, en un PR propio: precio 0 en Emite DTE como alerta, precio 0 rechazado en el formulario del panel
-  y enlace «ver en Coreinbox» a la interfaz del CRM.
+- **PR 15:** un precio 0 leído desde Emite DTE es un error de datos, igual que en Coreinbox:
+  aviso, contador `precioCeroEmite` en panel y `/salud`, filtro `precio_cero_emite`, y no se
+  vuelve canónico ni se corrige solo. Mientras siga en 0, el hub no le escribe a Emite DTE el precio
+  de otro sistema; una edición de precio desde el panel sí llega y cierra la alerta. Con 0 en todos
+  los sistemas, el SKU queda sin precio canónico. El registro migra a la versión 4. El formulario
+  del panel y la API JSON rechazan un precio 0, y «ver en Coreinbox» abre la ficha en el CRM
+  (`COREINBOX_WEB_URL`, opcional, por omisión `COREINBOX_URL`).
 
 ## 2026-11-19 · Alerta de precio 0 en Coreinbox (PR 13)
 

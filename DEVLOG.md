@@ -17,6 +17,9 @@ repositorio de Emite DTE (`docs/10-conector-hub.md`, ADR-031 y su `DEVLOG.md`).
   los sistemas, el SKU queda sin precio canónico. El registro migra a la versión 4. El formulario
   del panel y la API JSON rechazan un precio 0, y «ver en Coreinbox» abre la ficha en el CRM
   (`COREINBOX_WEB_URL`, opcional, por omisión `COREINBOX_URL`).
+- PR 15 desplegado en certificación y producción, con respaldo previo del estado. El registro
+  migró solo a la versión 4. En certificación la primera pasada levantó alertas de precio 0 en
+  productos de su Emite DTE; en producción no hay ninguna.
 
 ## 2026-11-19 · Alerta de precio 0 en Coreinbox (PR 13)
 

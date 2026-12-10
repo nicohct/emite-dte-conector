@@ -24,14 +24,14 @@ ADR-031). Aquí está sólo el estado de las fases.
 
 ## En curso
 
-**Encendido de la escritura.** Todo lo de arriba hasta el PR 13 está desplegado; el PR 15 está
-fusionado y sin desplegar. En certificación el catálogo
-escribe sólo hacia Emite DTE (`PRODUCTOS_ESCRIBIR_SISTEMAS=emite`), y ya confirmó que el Emite
-DTE real acepta las creaciones. Producción sigue en sólo lectura hasta decidir los empates
-propuestos.
+**Encendido de la escritura.** Todo lo de arriba está desplegado; el PR 15 se desplegó el
+2026-12-10 y el registro quedó en la versión 4. En certificación el catálogo escribe sólo hacia
+Emite DTE (`PRODUCTOS_ESCRIBIR_SISTEMAS=emite`), y ya confirmó que el Emite DTE real acepta las
+creaciones. Producción sigue en sólo lectura hasta decidir los empates propuestos.
 
 Etapa actual, cerrar lo abierto: la documentación (PR 14) y los ajustes de precio 0 (PR 15)
-están fusionados. Falta desplegar el PR 15 y que el registro migre solo a la versión 4.
+están hechos. Quedan pasos operativos fuera del repositorio: revocar la API key vieja y borrar
+los archivos de claves.
 
 ## Planificadas (por etapas, sin fechas)
 

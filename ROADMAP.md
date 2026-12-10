@@ -30,7 +30,7 @@ propuestos.
 Etapa actual, cerrar lo abierto:
 
 - Documentación del repositorio (este archivo, `BACKLOG.md`, `TECH_DEBT.md`, `DEVLOG.md`).
-- PR 14: precio 0 en Emite DTE, precio 0 rechazado en el formulario del panel y enlace «ver en
+- Ajustes de precio 0 (PR propio): precio 0 en Emite DTE, precio 0 rechazado en el formulario del panel y enlace «ver en
   Coreinbox» a la interfaz del CRM.
 
 ## Planificadas (por etapas, sin fechas)

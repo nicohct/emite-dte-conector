@@ -7,10 +7,10 @@ repositorio de Emite DTE (`docs/10-conector-hub.md`, ADR-031 y su `DEVLOG.md`).
 
 - Se crean `ROADMAP.md`, `BACKLOG.md`, `TECH_DEBT.md` y este archivo, que el estándar de proyectos
   pide desde el día 1 y faltaban. Se reconstruyen desde el historial de PR y el plan del hub.
-- Las etapas que siguen, sin fechas: cerrar lo abierto (estos documentos y el PR 14), producción
+- Las etapas que siguen, sin fechas: cerrar lo abierto (estos documentos y los ajustes de precio 0), producción
   escribe hacia Emite DTE, producción escribe hacia Coreinbox y la web, archivos de paso, pedidos
   web, y el diseño de «el conector manda».
-- PR 14 en curso: precio 0 en Emite DTE como alerta, precio 0 rechazado en el formulario del panel
+- Ajustes de precio 0 en curso, en un PR propio: precio 0 en Emite DTE como alerta, precio 0 rechazado en el formulario del panel
   y enlace «ver en Coreinbox» a la interfaz del CRM.
 
 ## 2026-11-19 · Alerta de precio 0 en Coreinbox (PR 13)

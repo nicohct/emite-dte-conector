@@ -11,11 +11,11 @@ Problemas conocidos, atajos y pruebas que faltan. Lo que es una funcionalidad di
   real de esa escritura será la de producción: hacerla con la simulación de la primera pasada
   revisada y con un respaldo del estado.
 - **Precio 0 leído desde Emite DTE.** Se trata como un precio más. Debería alertar igual que el de
-  Coreinbox (PR 13). En curso en el PR 14.
+  Coreinbox (PR 13). En curso en el PR de ajustes de precio 0.
 - **El formulario del panel acepta precio 0.** El alta y la edición deberían rechazarlo. En curso
-  en el PR 14.
+  en el PR de ajustes de precio 0.
 - **«Ver en Coreinbox» apunta a la API.** El enlace de los avisos abre la URL de la API y no la
-  ficha del producto en el CRM. En curso en el PR 14.
+  ficha del producto en el CRM. En curso en el PR de ajustes de precio 0.
 - **Un histórico adoptado sigue con `origen=historial`.** La API de Emite DTE no deja cambiarlo
   (pedido al núcleo), así que el núcleo lo sigue contando entre los históricos.
 - **La categoría no se puede quitar en Emite DTE.** El PATCH no acepta `categoria: null`. Cuando
